@@ -8,12 +8,7 @@ import { LIGHT_PALETTE } from '../../models/chart-theme';
 import { DataIndex } from '../../models/lrrk2';
 import { ALPHAFOLD_MODEL, RAB12_LRRK2_MODEL } from '../../models/structure';
 import { Theme } from '../../services/theme';
-import {
-  flushIndex,
-  INDEX_FIXTURE,
-  REPLICATES_URL,
-  SCREEN_URL,
-} from '../../testing/data-requests';
+import { flushIndex, INDEX_FIXTURE, REPLICATES_URL, SCREEN_URL } from '../../testing/data-requests';
 import {
   RANKING_FIXTURE,
   REPLICATE_FIXTURE,
@@ -268,5 +263,31 @@ describe('StructureExplorer', () => {
       '1728 not resolved in 8VH4',
     );
     expect(fixture.nativeElement.querySelector('.attribution').textContent).toContain('PDB 8VH4');
+  });
+
+  it('shows LRRK2 alone by default and the whole complex when its partners are switched on', async () => {
+    const index: DataIndex = {
+      ...INDEX_FIXTURE,
+      versions: [{ ...INDEX_FIXTURE.versions[0], structure: '8VH4' }, INDEX_FIXTURE.versions[1]],
+    };
+    const viewer = await load({}, RANKING_FIXTURE, index);
+    const toggle: HTMLInputElement = fixture.nativeElement.querySelector('.partners input');
+
+    expect(viewer.structure().url).toBe('structures/8VH4-A.bcif');
+    expect(toggle.checked).toBe(false);
+    expect(fixture.nativeElement.querySelector('.partners').textContent).toContain('Show Rab12');
+
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(viewer.structure().url).toBe('structures/8VH4.bcif');
+    expect(viewer.structure().chain).toBe('A');
+  });
+
+  it('offers no partner toggle for the AlphaFold model', async () => {
+    await load();
+
+    expect(fixture.nativeElement.querySelector('.partners')).toBeNull();
   });
 });

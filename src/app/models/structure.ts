@@ -2,9 +2,10 @@ import { ChartPalette } from './chart-theme';
 import { Domain } from './lrrk2';
 
 /**
- * A 3D structure of LRRK2 the structure explorer can show. `chain` names the LRRK2 chain when the
- * file holds other molecules, and `resolved` lists the residue ranges present in the model when it
- * does not cover the whole protein.
+ * A 3D structure of LRRK2 the structure explorer can show. `url` holds LRRK2 alone; `complex` is
+ * the whole entry with its binding partners, which can be shown on request. `chain` names the
+ * LRRK2 chain, and `resolved` lists the residue ranges present in the model when it does not cover
+ * the whole protein.
  */
 export interface StructureModel {
   id: string;
@@ -13,6 +14,7 @@ export interface StructureModel {
   source: string;
   license: string;
   chain?: string;
+  complex?: { url: string; partners: string };
   resolved?: readonly (readonly [number, number])[];
 }
 
@@ -27,10 +29,11 @@ export const ALPHAFOLD_MODEL: StructureModel = {
 export const RAB12_LRRK2_MODEL: StructureModel = {
   id: '8VH4',
   name: 'cryo-EM structure of the Rab12–LRRK2 complex (PDB 8VH4)',
-  url: 'structures/8VH4.bcif',
+  url: 'structures/8VH4-A.bcif',
   source: 'https://www.rcsb.org/structure/8VH4',
   license: 'CC0 1.0',
   chain: 'A',
+  complex: { url: 'structures/8VH4.bcif', partners: 'Rab12' },
   resolved: [
     [12, 72],
     [75, 101],
@@ -68,14 +71,19 @@ export function structureFor(id: string | null | undefined): StructureModel {
  * True when the residue is present in the structure's model.
  */
 export function isResolved(model: StructureModel, residue: number): boolean {
-  return !model.resolved || model.resolved.some(([start, end]) => residue >= start && residue <= end);
+  return (
+    !model.resolved || model.resolved.some(([start, end]) => residue >= start && residue <= end)
+  );
 }
 
 /**
  * Restricts selection items to the structure's LRRK2 chain, so residue numbers do not also select
  * other molecules in the file.
  */
-export function onChain(items: MolstarSelectionItem[], model: StructureModel): MolstarSelectionItem[] {
+export function onChain(
+  items: MolstarSelectionItem[],
+  model: StructureModel,
+): MolstarSelectionItem[] {
   return model.chain ? items.map((item) => ({ ...item, auth_asym_id: model.chain })) : items;
 }
 

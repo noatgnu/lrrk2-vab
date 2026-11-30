@@ -105,8 +105,9 @@ describe('ActivityRanking', () => {
     const input: HTMLInputElement = fixture.nativeElement.querySelector(
       'app-variant-highlights input',
     );
+    input.dispatchEvent(new Event('focus'));
     input.value = value;
-    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
@@ -117,10 +118,25 @@ describe('ActivityRanking', () => {
     fixture.detectChanges();
   }
 
-  it('previews and labels the variant being typed', async () => {
+  it('leaves the plot unchanged while typing and highlights the variant once added', async () => {
     const [main] = await load();
 
-    type('G2019S');
+    type('G2019');
+
+    expect(selected(main)).toEqual([null, null, null]);
+    expect(
+      Array.from(
+        fixture.nativeElement.querySelectorAll('app-variant-highlights [role="option"] .label'),
+      ).map((o) => (o as HTMLElement).textContent),
+    ).toEqual(['All matching “G2019”', 'G2019S']);
+    expect(
+      fixture.nativeElement.querySelector(
+        'app-variant-highlights [role="option"] + [role="option"] .detail',
+      ).textContent,
+    ).toBe('KIN · 1.44');
+
+    press('ArrowDown');
+    press('Enter');
 
     expect(selected(main)).toEqual([[2], [], []]);
     expect(annotationTexts(main)).toContain('<b>G2019S</b> 1.44');

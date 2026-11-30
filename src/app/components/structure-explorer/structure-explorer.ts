@@ -79,6 +79,15 @@ export class StructureExplorer {
   readonly domain = input<string | undefined>();
 
   protected readonly model = this.data.structure;
+  protected readonly showComplex = signal(false);
+
+  /**
+   * The structure handed to the viewer: LRRK2 alone, or the whole complex when its partners are shown.
+   */
+  protected readonly viewerModel = computed(() => {
+    const model = this.model();
+    return this.showComplex() && model.complex ? { ...model, url: model.complex.url } : model;
+  });
   protected readonly groupLabels = GROUP_LABELS;
   protected readonly domainLabel = domainLabel;
   protected readonly groups: ActivityGroup[] = ['above_reference', 'wt_range', 'reduced'];

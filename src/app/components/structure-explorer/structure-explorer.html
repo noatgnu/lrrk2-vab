@@ -39,6 +39,17 @@
       />
     </label>
 
+    @if (model().complex; as complex) {
+      <label class="partners">
+        <input
+          type="checkbox"
+          [checked]="showComplex()"
+          (change)="showComplex.set($any($event.target).checked)"
+        />
+        Show {{ complex.partners }}
+      </label>
+    }
+
     <button type="button" class="reset" (click)="resetView()">Reset view</button>
 
     @if (variantSet() === 'all') {
@@ -61,7 +72,7 @@
     <div class="layout">
       <app-structure-viewer
         class="viewer"
-        [structure]="model()"
+        [structure]="viewerModel()"
         [domains]="domains()"
         [marked]="marked()"
         [hiddenDomains]="hidden()"
@@ -194,7 +205,8 @@
           </table>
         </div>
         <p class="table-note">
-          Mean fold-change × WT (n).@if (model().resolved) {
+          Mean fold-change × WT (n).
+          @if (model().resolved) {
             Italic: not resolved in {{ model().id }}.
           }
         </p>

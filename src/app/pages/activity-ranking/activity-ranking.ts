@@ -2,7 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { PlotlyComponent } from 'angular-plotly.js';
 import type { Data, Layout } from 'plotly.js-dist-min';
 import { InsetLine, RankInset } from '../../components/rank-inset/rank-inset';
-import { VariantHighlights } from '../../components/variant-highlights/variant-highlights';
+import {
+  HighlightOption,
+  VariantHighlights,
+} from '../../components/variant-highlights/variant-highlights';
 import {
   ACTIVATING_THRESHOLD,
   ActivityGroup,
@@ -63,22 +66,14 @@ export class ActivityRanking {
   protected readonly inset1 = INSET_1;
   protected readonly inset2 = INSET_2;
 
-  protected readonly query = signal('');
   protected readonly highlights = signal<string[]>([]);
-
-  /**
-   * Kept highlights plus the text being typed, which previews as a highlight before it is added.
-   */
-  protected readonly activeTerms = computed(() =>
-    [...this.highlights(), this.query()].filter((term) => term.trim()),
-  );
 
   protected readonly ranked = computed(() =>
     this.data.screen.hasValue() ? rankVariants(this.data.screen.value().variants) : [],
   );
 
   protected readonly matches = computed(() => {
-    const terms = this.activeTerms();
+    const terms = this.highlights();
     return this.ranked().filter((r) => terms.some((term) => matchesQuery(r.variant, term)));
   });
 
@@ -91,7 +86,13 @@ export class ActivityRanking {
     ),
   );
 
-  protected readonly suggestions = computed(() => this.ranked().map((r) => r.variant.variant));
+  protected readonly options = computed<HighlightOption[]>(() =>
+    this.ranked().map((r) => ({
+      variant: r.variant.variant,
+      residues: r.variant.residues,
+      detail: `${r.variant.domain ?? '–'} · ${r.mean.toFixed(2)}`,
+    })),
+  );
 
   protected readonly reference = computed(() =>
     this.ranked().find((r) => r.variant.variant === REFERENCE_VARIANT),
@@ -124,7 +125,7 @@ export class ActivityRanking {
       type: 'scatter',
       mode: 'markers',
       name: `${GROUP_NAMES[group]} (${members.length})`,
-      selectedpoints: this.activeTerms().length ? highlighted : null,
+      selectedpoints: this.highlights().length ? highlighted : null,
       selected: { marker: { size: 11 } },
       unselected: { marker: { opacity: 0.15 } },
       x: members.map((r) => r.rank),
@@ -370,7 +371,7 @@ export class ActivityRanking {
       shapes: [...this.thresholdLines(palette), ...this.insetBoxes(ranked, palette)],
       annotations: [
         ...this.thresholdLabels(palette),
-        ...(this.activeTerms().length ? [] : this.variantLabels(ranked, palette)),
+        ...(this.highlights().length ? [] : this.variantLabels(ranked, palette)),
         ...this.groupLabels(ranked, maxMean, palette),
         ...this.insetLabels(ranked, palette),
         ...this.highlightLabels(palette),

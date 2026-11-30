@@ -1,10 +1,33 @@
-import { Component, input, model } from '@angular/core';
+import { Component, computed, ElementRef, input, model, signal, viewChild } from '@angular/core';
+import { matchesQuery } from '../../models/variant-search';
+
+const MAX_OPTIONS = 10;
 
 let nextId = 0;
 
 /**
- * List of highlighted variants or residues. Typing in the box previews a highlight; Enter or the add
- * button keeps it as a chip, and each chip can be removed on its own.
+ * A variant offered in the highlight dropdown, with a short description shown beside its name.
+ */
+export interface HighlightOption {
+  variant: string;
+  residues: number[];
+  detail: string;
+}
+
+/**
+ * One row of the dropdown: either the typed text itself, highlighting every variant it matches,
+ * or a single variant.
+ */
+export interface DropdownItem {
+  term: string;
+  label: string;
+  detail: string;
+}
+
+/**
+ * List of highlighted variants or residues. Typing narrows a dropdown of matching variants without
+ * changing the highlights; picking an item, or Enter on the active one, adds it as a chip, and each
+ * chip can be removed on its own.
  */
 @Component({
   selector: 'app-variant-highlights',
@@ -13,39 +36,100 @@ let nextId = 0;
 })
 export class VariantHighlights {
   readonly terms = model<string[]>([]);
-  readonly query = model('');
   readonly matches = input(0);
   readonly termMatches = input<Record<string, number>>({});
-  readonly suggestions = input<string[]>([]);
+  readonly options = input<HighlightOption[]>([]);
+
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   protected readonly listId = `variant-highlight-options-${nextId++}`;
+  protected readonly query = signal('');
+  protected readonly open = signal(false);
+  protected readonly active = signal(0);
 
   /**
-   * Updates the preview, and keeps a suggestion straight away when it was picked from the list
-   * rather than typed.
+   * The dropdown for the typed text: the text itself first, unless it is exactly one variant's name
+   * or already highlighted, then up to `MAX_OPTIONS` matching variants not highlighted yet.
    */
-  protected onInput(event: Event): void {
-    const field = event.target as HTMLInputElement;
-    this.query.set(field.value);
-    const picked = !(event instanceof InputEvent) || event.inputType === 'insertReplacementText';
-    if (picked && this.suggestions().includes(field.value)) {
-      this.add();
-      field.value = '';
+  protected readonly items = computed<DropdownItem[]>(() => {
+    const text = this.query().trim();
+    if (!text) {
+      return [];
+    }
+    const added = new Set(this.terms().map((t) => t.toLowerCase()));
+    const matching = this.options().filter((o) => matchesQuery(o, text));
+    const exact = matching.some((o) => o.variant.toLowerCase() === text.toLowerCase());
+    const whole: DropdownItem[] =
+      exact || added.has(text.toLowerCase())
+        ? []
+        : [
+            {
+              term: text,
+              label: /^\d+$/.test(text) ? `Residue ${text}` : `All matching “${text}”`,
+              detail: `${matching.length} variant${matching.length === 1 ? '' : 's'}`,
+            },
+          ];
+    const variants = matching
+      .filter((o) => !added.has(o.variant.toLowerCase()))
+      .slice(0, MAX_OPTIONS)
+      .map((o) => ({ term: o.variant, label: o.variant, detail: o.detail }));
+    return [...whole, ...variants];
+  });
+
+  protected readonly expanded = computed(() => this.open() && this.items().length > 0);
+
+  protected onInput(value: string): void {
+    this.query.set(value);
+    this.active.set(0);
+    this.open.set(true);
+  }
+
+  /**
+   * Moves the active dropdown item with the arrow keys, adds it with Enter, closes the dropdown with
+   * Escape, and removes the last chip with Backspace in an empty box.
+   */
+  protected onKeydown(event: KeyboardEvent): void {
+    const count = this.items().length;
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        this.open.set(true);
+        this.active.set(count ? (this.active() + 1) % count : 0);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        this.active.set(count ? (this.active() - 1 + count) % count : 0);
+        break;
+      case 'Enter': {
+        const item = this.expanded() ? this.items()[this.active()] : undefined;
+        if (item) {
+          event.preventDefault();
+          this.add(item.term);
+        }
+        break;
+      }
+      case 'Escape':
+        this.open.set(false);
+        break;
+      case 'Backspace':
+        if (!this.query() && this.terms().length) {
+          this.terms.update((terms) => terms.slice(0, -1));
+        }
+        break;
     }
   }
 
   /**
-   * Keeps the typed text as a highlight, ignoring empty text and terms already in the list.
+   * Adds a highlight unless it is already in the list, and clears the box straight away so
+   * keystrokes that follow before the next render start a new search.
    */
-  protected add(): void {
-    const term = this.query().trim();
-    if (!term) {
-      return;
-    }
+  protected add(term: string): void {
     if (!this.terms().some((t) => t.toLowerCase() === term.toLowerCase())) {
       this.terms.update((terms) => [...terms, term]);
     }
     this.query.set('');
+    this.field().nativeElement.value = '';
+    this.active.set(0);
   }
 
   protected remove(term: string): void {
@@ -54,15 +138,5 @@ export class VariantHighlights {
 
   protected clear(): void {
     this.terms.set([]);
-    this.query.set('');
-  }
-
-  /**
-   * Removes the last highlight when Backspace is pressed in an empty box.
-   */
-  protected removeLast(): void {
-    if (!this.query() && this.terms().length) {
-      this.terms.update((terms) => terms.slice(0, -1));
-    }
   }
 }

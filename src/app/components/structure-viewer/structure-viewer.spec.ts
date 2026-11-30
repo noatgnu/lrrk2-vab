@@ -135,7 +135,7 @@ describe('StructureViewer', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelectorAll('pdbe-molstar').length).toBe(1);
-    expect(element().getAttribute('custom-data-url')).toBe('structures/8VH4.bcif');
+    expect(element().getAttribute('custom-data-url')).toBe('structures/8VH4-A.bcif');
     expect(element().getAttribute('visual-style')).toBe('gaussian-surface');
     expect(first.disposed).toBe(1);
 

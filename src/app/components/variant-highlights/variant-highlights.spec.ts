@@ -1,5 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { VariantHighlights } from './variant-highlights';
+import { HighlightOption, VariantHighlights } from './variant-highlights';
+
+const OPTIONS: HighlightOption[] = [
+  { variant: 'R1441C', residues: [1441], detail: 'ROC · 2.94' },
+  { variant: 'R1441G', residues: [1441], detail: 'ROC · 3.29' },
+  { variant: 'G2019S', residues: [2019], detail: 'KIN · 1.44' },
+  { variant: 'S455P-R1441H', residues: [455, 1441], detail: '– · 4.49' },
+];
 
 describe('VariantHighlights', () => {
   let component: VariantHighlights;
@@ -13,19 +20,27 @@ describe('VariantHighlights', () => {
 
     fixture = TestBed.createComponent(VariantHighlights);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('options', OPTIONS);
     await fixture.whenStable();
     input = fixture.nativeElement.querySelector('input');
   });
 
   function type(value: string): void {
+    input.dispatchEvent(new Event('focus'));
     input.value = value;
-    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
   function press(key: string): void {
     input.dispatchEvent(new KeyboardEvent('keydown', { key }));
     fixture.detectChanges();
+  }
+
+  function options(): string[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('[role="option"] .label')).map(
+      (o) => (o as HTMLElement).textContent!,
+    );
   }
 
   function chips(): string[] {
@@ -38,44 +53,65 @@ describe('VariantHighlights', () => {
     expect(component).toBeTruthy();
   });
 
-  it('previews the typed text and adds it as a chip on Enter', () => {
-    type(' G2019S ');
-    expect(component.query()).toBe(' G2019S ');
+  it('narrows the dropdown as the user types without adding a highlight', () => {
+    type('r144');
+    expect(options()).toEqual(['All matching “r144”', 'R1441C', 'R1441G', 'S455P-R1441H']);
+    expect(fixture.nativeElement.querySelector('[role="option"] .detail').textContent).toBe(
+      '3 variants',
+    );
+
+    type('r1441g');
+    expect(options()).toEqual(['R1441G']);
     expect(component.terms()).toEqual([]);
-
-    press('Enter');
-
-    expect(component.terms()).toEqual(['G2019S']);
-    expect(component.query()).toBe('');
-    expect(chips()).toEqual(['G2019S']);
+    expect(fixture.nativeElement.querySelector('.matches')).toBeNull();
   });
 
-  it('adds with the add button and ignores empty text and duplicates', () => {
-    const add: HTMLButtonElement = fixture.nativeElement.querySelector('.add');
-    expect(add.disabled).toBe(true);
+  it('offers a whole residue first and matches either residue of a double mutant', () => {
+    type('1441');
+
+    expect(options()).toEqual(['Residue 1441', 'R1441C', 'R1441G', 'S455P-R1441H']);
+  });
+
+  it('adds the active item with Enter, moving it with the arrow keys', () => {
+    type('1441');
+    press('ArrowDown');
+    press('ArrowDown');
+    press('Enter');
+
+    expect(component.terms()).toEqual(['R1441G']);
+    expect(input.value).toBe('');
+    expect(fixture.nativeElement.querySelector('[role="listbox"]')).toBeNull();
 
     type('1441');
-    add.click();
-    type('g2019s');
     press('Enter');
-    type('G2019S');
-    press('Enter');
-    type('   ');
-    press('Enter');
-
-    expect(component.terms()).toEqual(['1441', 'g2019s']);
+    expect(component.terms()).toEqual(['R1441G', '1441']);
   });
 
-  it('adds a suggestion picked from the list straight away', () => {
-    fixture.componentRef.setInput('suggestions', ['G2019S', 'R1441C']);
+  it('adds a clicked item and leaves highlighted variants out of the dropdown', () => {
+    type('R1441');
+    (fixture.nativeElement.querySelectorAll('[role="option"]')[1] as HTMLElement).click();
     fixture.detectChanges();
+    type('R1441');
 
-    input.value = 'R1441C';
-    input.dispatchEvent(new InputEvent('input', { inputType: 'insertReplacementText' }));
+    expect(chips()).toEqual(['R1441C']);
+    expect(options()).toEqual(['All matching “R1441”', 'R1441G', 'S455P-R1441H']);
+  });
+
+  it('closes the dropdown with Escape and on blur, and ignores Enter with nothing to add', () => {
+    type('G2019');
+    press('Escape');
+    expect(fixture.nativeElement.querySelector('[role="listbox"]')).toBeNull();
+    press('Enter');
+    expect(component.terms()).toEqual([]);
+
+    type('G2019');
+    input.dispatchEvent(new Event('blur'));
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="listbox"]')).toBeNull();
 
-    expect(component.terms()).toEqual(['R1441C']);
-    expect(input.value).toBe('');
+    type('   ');
+    press('Enter');
+    expect(component.terms()).toEqual([]);
   });
 
   it('removes chips individually, with Backspace on an empty box, or all at once', () => {
