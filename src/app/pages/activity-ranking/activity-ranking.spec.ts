@@ -128,21 +128,19 @@ describe('ActivityRanking', () => {
       Array.from(
         fixture.nativeElement.querySelectorAll('app-variant-highlights [role="option"] .label'),
       ).map((o) => (o as HTMLElement).textContent),
-    ).toEqual(['All matching “G2019”', 'G2019S']);
+    ).toEqual(['G2019S']);
     expect(
-      fixture.nativeElement.querySelector(
-        'app-variant-highlights [role="option"] + [role="option"] .detail',
-      ).textContent,
+      fixture.nativeElement.querySelector('app-variant-highlights [role="option"] .detail')
+        .textContent,
     ).toBe('KIN · 1.44');
 
-    press('ArrowDown');
     press('Enter');
 
     expect(selected(main)).toEqual([[2], [], []]);
     expect(annotationTexts(main)).toContain('<b>G2019S</b> 1.44');
     expect(
-      fixture.nativeElement.querySelector('app-variant-highlights .matches').textContent.trim(),
-    ).toBe('1 match');
+      fixture.nativeElement.querySelector('app-variant-highlights .chip .term').textContent,
+    ).toBe('G2019S');
   });
 
   it('highlights several added variants and removes them one at a time', async () => {
@@ -159,9 +157,6 @@ describe('ActivityRanking', () => {
 
     expect(selected(main)).toEqual([[0], [], [1]]);
     expect(annotationTexts(main).filter((t) => /^<b>[^<]+<\/b> \d/.test(t)).length).toBe(2);
-    expect(
-      fixture.nativeElement.querySelector('app-variant-highlights .matches').textContent.trim(),
-    ).toBe('2 matches');
 
     fixture.nativeElement.querySelector(`[aria-label="Remove ${first}"]`).click();
     fixture.detectChanges();

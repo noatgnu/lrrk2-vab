@@ -6,8 +6,8 @@
       type="search"
       role="combobox"
       autocomplete="off"
-      placeholder="Add variant or residue, e.g. G2019S or 1441"
-      aria-label="Add highlighted variant or residue"
+      placeholder="Search variant or residue, e.g. G2019S or 1441"
+      aria-label="Search variants to highlight"
       aria-autocomplete="list"
       [attr.aria-controls]="listId"
       [attr.aria-expanded]="expanded()"
@@ -21,15 +21,16 @@
   </label>
   @if (expanded()) {
     <ul class="dropdown" role="listbox" [id]="listId">
-      @for (item of items(); track item.term; let i = $index) {
+      @for (item of items(); track item.key; let i = $index) {
         <li
           role="option"
           [id]="listId + '-' + i"
           [class.active]="i === active()"
+          [class.all]="item.variants.length > 1"
           [attr.aria-selected]="i === active()"
           (mousedown)="$event.preventDefault()"
           (mouseenter)="active.set(i)"
-          (click)="add(item.term)"
+          (click)="add(item.variants)"
         >
           <span class="label">{{ item.label }}</span>
           <span class="detail">{{ item.detail }}</span>
@@ -38,26 +39,20 @@
     </ul>
   }
 </div>
-@for (term of terms(); track term) {
+@for (variant of variants(); track variant) {
   <span class="chip">
-    <span class="term">{{ term }}</span>
-    <span class="count">{{ termMatches()[term] ?? 0 }}</span>
+    <span class="term">{{ variant }}</span>
     <button
       type="button"
       class="icon remove"
-      [attr.aria-label]="'Remove ' + term"
-      [title]="'Remove ' + term"
-      (click)="remove(term)"
+      [attr.aria-label]="'Remove ' + variant"
+      [title]="'Remove ' + variant"
+      (click)="remove(variant)"
     >
       <span class="material-symbols-outlined" aria-hidden="true">close</span>
     </button>
   </span>
 }
-@if (terms().length) {
-  <span class="matches" role="status">
-    {{ matches() }} match{{ matches() === 1 ? '' : 'es' }}
-  </span>
-}
-@if (terms().length > 1) {
+@if (variants().length > 1) {
   <button type="button" class="clear-all" (click)="clear()">Clear all</button>
 }

@@ -16,7 +16,6 @@ import {
   WT_LEVEL,
 } from '../../models/activity';
 import { baseLayout, ChartPalette, Figure } from '../../models/chart-theme';
-import { matchesQuery } from '../../models/variant-search';
 import { ChartExport } from '../../services/chart-export';
 import { Lrrk2Data } from '../../services/lrrk2-data';
 import { Theme } from '../../services/theme';
@@ -73,18 +72,9 @@ export class ActivityRanking {
   );
 
   protected readonly matches = computed(() => {
-    const terms = this.highlights();
-    return this.ranked().filter((r) => terms.some((term) => matchesQuery(r.variant, term)));
+    const highlighted = new Set(this.highlights());
+    return this.ranked().filter((r) => highlighted.has(r.variant.variant));
   });
-
-  protected readonly termMatches = computed(() =>
-    Object.fromEntries(
-      this.highlights().map((term) => [
-        term,
-        this.ranked().filter((r) => matchesQuery(r.variant, term)).length,
-      ]),
-    ),
-  );
 
   protected readonly options = computed<HighlightOption[]>(() =>
     this.ranked().map((r) => ({
@@ -151,9 +141,9 @@ export class ActivityRanking {
   }
 
   /**
-   * Labels for the variants matching any highlight, up to `MAX_HIGHLIGHT_LABELS`, in one column
+   * Labels for the highlighted variants, up to `MAX_HIGHLIGHT_LABELS`, in one column
    * beside the matches with leader lines, so neighbouring matches stay readable. The column sits to the
-   * left of matches in the last quarter of the ranking. The fixed top-variant labels are hidden while searching.
+   * left of matches in the last quarter of the ranking. The fixed top-variant labels are hidden while any variant is highlighted.
    */
   private highlightLabels(palette: ChartPalette): AnnotationSpec[] {
     const shown = this.matches().slice(0, MAX_HIGHLIGHT_LABELS);

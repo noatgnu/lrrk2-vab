@@ -67,6 +67,10 @@
       background: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
     }
+
+    &.all {
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
   }
 
   .label {
@@ -115,11 +119,6 @@
     font-weight: 500;
   }
 
-  .count {
-    color: var(--mat-sys-on-surface-variant);
-    font-variant-numeric: tabular-nums;
-  }
-
   .remove {
     width: 20px;
     height: 20px;
@@ -128,10 +127,6 @@
       font-size: 14px;
     }
   }
-}
-
-.matches {
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .clear-all {
