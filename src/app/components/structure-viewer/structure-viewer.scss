@@ -9,7 +9,8 @@
   overflow: hidden;
 }
 
-pdbe-molstar {
+.mount,
+.mount ::ng-deep pdbe-molstar {
   position: absolute;
   inset: 0;
 }

@@ -91,22 +91,70 @@ describe('ActivityRanking', () => {
     expect(fixture.nativeElement.querySelector('app-screen-filter')).toBeNull();
   });
 
-  it('highlights and labels variants matching the search', async () => {
-    const [main] = await load();
-    const input: HTMLInputElement = fixture.nativeElement.querySelector('app-variant-search input');
+  function annotationTexts(main: PlotlyStub): string[] {
+    return (main.layout() as { annotations: { text: string }[] }).annotations.map((a) => a.text);
+  }
 
-    input.value = 'G2019S';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    const traces = main.data() as (Trace & { selectedpoints: number[] | null })[];
-    const labels = (main.layout() as { annotations: { text: string }[] }).annotations.map(
-      (a) => a.text,
+  function selected(main: PlotlyStub): (number[] | null)[] {
+    return (main.data() as (Trace & { selectedpoints: number[] | null })[]).map(
+      (t) => t.selectedpoints,
     );
+  }
 
-    expect(traces.map((t) => t.selectedpoints)).toEqual([[2], [], []]);
-    expect(labels).toContain('<b>G2019S</b> 1.44');
+  function type(value: string): void {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(
+      'app-variant-highlights input',
+    );
+    input.value = value;
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    fixture.detectChanges();
+  }
+
+  function press(key: string): void {
+    fixture.nativeElement
+      .querySelector('app-variant-highlights input')
+      .dispatchEvent(new KeyboardEvent('keydown', { key }));
+    fixture.detectChanges();
+  }
+
+  it('previews and labels the variant being typed', async () => {
+    const [main] = await load();
+
+    type('G2019S');
+
+    expect(selected(main)).toEqual([[2], [], []]);
+    expect(annotationTexts(main)).toContain('<b>G2019S</b> 1.44');
     expect(
-      fixture.nativeElement.querySelector('app-variant-search .matches').textContent.trim(),
+      fixture.nativeElement.querySelector('app-variant-highlights .matches').textContent.trim(),
     ).toBe('1 match');
+  });
+
+  it('highlights several added variants and removes them one at a time', async () => {
+    const [main] = await load();
+    const ranked = (main.data() as { customdata: string[][] }[]).flatMap((t) =>
+      t.customdata.map((c) => c[0]),
+    );
+    const [first, , , , , , last] = ranked;
+
+    type(first);
+    press('Enter');
+    type(last);
+    press('Enter');
+
+    expect(selected(main)).toEqual([[0], [], [1]]);
+    expect(annotationTexts(main).filter((t) => /^<b>[^<]+<\/b> \d/.test(t)).length).toBe(2);
+    expect(
+      fixture.nativeElement.querySelector('app-variant-highlights .matches').textContent.trim(),
+    ).toBe('2 matches');
+
+    fixture.nativeElement.querySelector(`[aria-label="Remove ${first}"]`).click();
+    fixture.detectChanges();
+
+    expect(selected(main)).toEqual([[], [], [1]]);
+
+    fixture.nativeElement.querySelector(`[aria-label="Remove ${last}"]`).click();
+    fixture.detectChanges();
+
+    expect(selected(main)).toEqual([null, null, null]);
   });
 });

@@ -23,7 +23,7 @@ export const INDEX_FIXTURE: DataIndex = {
 /**
  * Answers the data index request and runs change detection so the latest package's requests are issued.
  */
-export function flushIndex(http: HttpTestingController): void {
-  http.expectOne(INDEX_URL).flush(INDEX_FIXTURE);
+export function flushIndex(http: HttpTestingController, index: DataIndex = INDEX_FIXTURE): void {
+  http.expectOne(INDEX_URL).flush(index);
   TestBed.tick();
 }

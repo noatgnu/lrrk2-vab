@@ -1,7 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LIGHT_PALETTE } from '../../models/chart-theme';
-import { MolstarSelection, MolstarSelectionItem, PdbeMolstarViewer } from '../../models/structure';
+import {
+  MolstarSelection,
+  MolstarSelectionItem,
+  PdbeMolstarViewer,
+  RAB12_LRRK2_MODEL,
+} from '../../models/structure';
 import { MolstarLoader } from '../../services/molstar-loader';
 import { Theme } from '../../services/theme';
 import { StructureViewer } from './structure-viewer';
@@ -15,6 +20,8 @@ class FakeViewer implements PdbeMolstarViewer {
   readonly focused: MolstarSelectionItem[][] = [];
   readonly backgrounds: string[] = [];
   resets = 0;
+  disposed = 0;
+  plugin = { dispose: () => void this.disposed++ };
   events = { loadComplete: this.loaded };
   visual = {
     select: async (params: MolstarSelection) => void this.selections.push(params),
@@ -117,5 +124,33 @@ describe('StructureViewer', () => {
     element().dispatchEvent(event);
 
     expect(clicked).toEqual([1441]);
+  });
+
+  it('reloads with a new structure, restricting selections and clicks to its LRRK2 chain', async () => {
+    const first = current;
+    await finishLoading();
+    current = new FakeViewer();
+
+    fixture.componentRef.setInput('structure', RAB12_LRRK2_MODEL);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelectorAll('pdbe-molstar').length).toBe(1);
+    expect(element().getAttribute('custom-data-url')).toBe('structures/8VH4.bcif');
+    expect(element().getAttribute('visual-style')).toBe('gaussian-surface');
+    expect(first.disposed).toBe(1);
+
+    await finishLoading();
+    expect(current.selections.at(-1)!.data.every((item) => item.auth_asym_id === 'A')).toBe(true);
+
+    const clicked: number[] = [];
+    component.residueClicked.subscribe((residue) => clicked.push(residue));
+    for (const chain of ['B', 'A']) {
+      element().dispatchEvent(
+        Object.assign(new Event('PDB.molstar.click'), {
+          eventData: { auth_seq_id: 100, auth_asym_id: chain },
+        }),
+      );
+    }
+    expect(clicked).toEqual([100]);
   });
 });

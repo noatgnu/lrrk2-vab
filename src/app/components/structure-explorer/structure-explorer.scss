@@ -227,6 +227,11 @@ ul {
       color: var(--mat-sys-on-secondary-container);
       background: var(--mat-sys-secondary-container);
     }
+
+    &.unresolved td.name button {
+      font-style: italic;
+      color: var(--mat-sys-on-surface-variant);
+    }
   }
 }
 

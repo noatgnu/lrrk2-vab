@@ -1,0 +1,51 @@
+<label class="search">
+  <span class="material-symbols-outlined" aria-hidden="true">search</span>
+  <input
+    type="search"
+    placeholder="Add variant or residue, e.g. G2019S, then Enter"
+    aria-label="Add highlighted variant or residue"
+    [attr.list]="listId"
+    [value]="query()"
+    (input)="onInput($event)"
+    (keydown.enter)="add()"
+    (keydown.backspace)="removeLast()"
+  />
+  <button
+    type="button"
+    class="icon add"
+    aria-label="Add highlight"
+    title="Add highlight"
+    [disabled]="!query().trim()"
+    (click)="add()"
+  >
+    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+  </button>
+</label>
+<datalist [id]="listId">
+  @for (option of suggestions(); track option) {
+    <option [value]="option"></option>
+  }
+</datalist>
+@for (term of terms(); track term) {
+  <span class="chip">
+    <span class="term">{{ term }}</span>
+    <span class="count">{{ termMatches()[term] ?? 0 }}</span>
+    <button
+      type="button"
+      class="icon remove"
+      [attr.aria-label]="'Remove ' + term"
+      [title]="'Remove ' + term"
+      (click)="remove(term)"
+    >
+      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
+  </span>
+}
+@if (terms().length || query().trim()) {
+  <span class="matches" role="status">
+    {{ matches() }} match{{ matches() === 1 ? '' : 'es' }}
+  </span>
+}
+@if (terms().length > 1) {
+  <button type="button" class="clear-all" (click)="clear()">Clear all</button>
+}

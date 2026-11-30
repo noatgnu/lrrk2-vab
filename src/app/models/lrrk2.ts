@@ -65,6 +65,7 @@ export interface DataVersion {
   hidden?: boolean;
   published?: boolean;
   notice?: string | null;
+  structure?: string;
 }
 
 export interface DataIndex {

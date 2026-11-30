@@ -5,13 +5,21 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { StructureViewer } from '../../components/structure-viewer/structure-viewer';
 import { LIGHT_PALETTE } from '../../models/chart-theme';
+import { DataIndex } from '../../models/lrrk2';
+import { ALPHAFOLD_MODEL, RAB12_LRRK2_MODEL } from '../../models/structure';
 import { Theme } from '../../services/theme';
-import { flushIndex, REPLICATES_URL, SCREEN_URL } from '../../testing/data-requests';
+import {
+  flushIndex,
+  INDEX_FIXTURE,
+  REPLICATES_URL,
+  SCREEN_URL,
+} from '../../testing/data-requests';
 import {
   RANKING_FIXTURE,
   REPLICATE_FIXTURE,
   SCREEN_3_FIXTURE,
   SCREEN_FIXTURE,
+  screenVariant,
 } from '../../testing/fixtures';
 import { StructureViewerStub } from '../../testing/structure-viewer-stub';
 import { StructureExplorer } from './structure-explorer';
@@ -45,11 +53,12 @@ describe('StructureExplorer', () => {
   async function load(
     inputs: Record<string, string> = {},
     screen = RANKING_FIXTURE,
+    index = INDEX_FIXTURE,
   ): Promise<StructureViewerStub> {
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
-    flushIndex(http);
+    flushIndex(http, index);
     http.expectOne(SCREEN_URL).flush(screen);
     http.expectOne(REPLICATES_URL).flush(REPLICATE_FIXTURE);
     await fixture.whenStable();
@@ -226,5 +235,38 @@ describe('StructureExplorer', () => {
     click('Replicates');
     expect(listed()).toEqual(['H230R', 'R1441G', 'S455P-R1441H']);
     expect(header('Replicates').parentElement?.getAttribute('aria-sort')).toBe('none');
+  });
+
+  it('shows the AlphaFold model when the data package names no structure', async () => {
+    const viewer = await load();
+
+    expect(viewer.structure()).toBe(ALPHAFOLD_MODEL);
+    expect(fixture.nativeElement.querySelector('.attribution a').getAttribute('href')).toBe(
+      ALPHAFOLD_MODEL.source,
+    );
+    expect(fixture.nativeElement.querySelector('.table-note').textContent).not.toContain('Italic');
+  });
+
+  it('shows the structure named by the data package and flags variants it does not resolve', async () => {
+    const index: DataIndex = {
+      ...INDEX_FIXTURE,
+      versions: [{ ...INDEX_FIXTURE.versions[0], structure: '8VH4' }, INDEX_FIXTURE.versions[1]],
+    };
+    const screen = {
+      ...RANKING_FIXTURE,
+      variants: [...RANKING_FIXTURE.variants, screenVariant('R1728H', 2.1, 'COR-B')],
+    };
+    const viewer = await load({ set: 'all', variant: 'R1728H' }, screen, index);
+    const row = (name: string): HTMLElement =>
+      fixture.nativeElement.querySelector(`tr[data-variant="${name}"]`);
+
+    expect(viewer.structure()).toBe(RAB12_LRRK2_MODEL);
+    expect(row('R1728H').classList).toContain('unresolved');
+    expect(row('R1728H').title).toBe('Not resolved in 8VH4');
+    expect(row('G2019S').classList).not.toContain('unresolved');
+    expect(fixture.nativeElement.querySelector('.detail').textContent).toContain(
+      '1728 not resolved in 8VH4',
+    );
+    expect(fixture.nativeElement.querySelector('.attribution').textContent).toContain('PDB 8VH4');
   });
 });

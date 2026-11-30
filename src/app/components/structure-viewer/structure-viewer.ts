@@ -1,6 +1,5 @@
 import {
   Component,
-  CUSTOM_ELEMENTS_SCHEMA,
   DestroyRef,
   effect,
   ElementRef,
@@ -13,25 +12,42 @@ import {
 } from '@angular/core';
 import { Domain } from '../../models/lrrk2';
 import {
+  ALPHAFOLD_MODEL,
   buildStructureSelection,
   focusWindow,
   MarkedResidue,
   MolstarClickEvent,
+  onChain,
   PdbeMolstarElement,
   PdbeMolstarViewer,
-  STRUCTURE_MODEL,
+  StructureModel,
 } from '../../models/structure';
 import { MolstarLoader } from '../../services/molstar-loader';
 import { Theme } from '../../services/theme';
 
+const VIEWER_ATTRIBUTES: Record<string, string> = {
+  'custom-data-format': 'cif',
+  'custom-data-binary': 'true',
+  'visual-style': 'gaussian-surface',
+  'hide-controls': 'true',
+  'sequence-panel': 'false',
+  'pdbe-link': 'false',
+  'select-interaction': 'false',
+  'loading-overlay': 'false',
+  'hide-expand-icon': 'true',
+  'hide-control-info-icon': 'true',
+  'hide-animation-icon': 'true',
+};
+
 /**
- * PDBe Mol* view of the LRRK2 AlphaFold model with domains drawn as translucent surfaces in their
+ * PDBe Mol* view of a LRRK2 structure with domains drawn as translucent surfaces in their
  * domain colours and marked residues as spacefill. Focus moves the camera to a residue or domain;
- * clicking a residue in 3D emits its number through `residueClicked`.
+ * clicking a residue of the LRRK2 chain in 3D emits its number through `residueClicked`.
+ * The `<pdbe-molstar>` element is created in code because it reads its attributes once, when it is
+ * attached, and is replaced whenever `structure` changes.
  */
 @Component({
   selector: 'app-structure-viewer',
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   styleUrl: './structure-viewer.scss',
   templateUrl: './structure-viewer.html',
 })
@@ -40,7 +56,7 @@ export class StructureViewer {
   private readonly theme = inject(Theme);
   private readonly renderer = inject(Renderer2);
   private readonly host = inject(ElementRef<HTMLElement>);
-  private readonly element = viewChild<ElementRef<PdbeMolstarElement>>('viewer');
+  private readonly mount = viewChild<ElementRef<HTMLElement>>('mount');
 
   readonly domains = input<Domain[]>([]);
   readonly marked = input<MarkedResidue[]>([]);
@@ -48,9 +64,9 @@ export class StructureViewer {
   readonly opacity = input(0.45);
   readonly focusResidues = input<number[]>([]);
   readonly focusDomain = input<Domain | undefined>();
+  readonly structure = input<StructureModel>(ALPHAFOLD_MODEL);
   readonly residueClicked = output<number>();
 
-  protected readonly model = STRUCTURE_MODEL;
   protected readonly scriptReady = signal(false);
   protected readonly failed = signal(false);
   private readonly viewer = signal<PdbeMolstarViewer | undefined>(undefined);
@@ -66,12 +82,19 @@ export class StructureViewer {
     destroyRef.onDestroy(() => observer?.disconnect());
 
     effect((onCleanup) => {
-      const element = this.element()?.nativeElement;
-      const instance = element?.viewerInstance;
-      if (!element || !instance) {
+      const mount = this.mount()?.nativeElement;
+      if (!mount) {
         return;
       }
-      const subscription = instance.events.loadComplete.subscribe((loaded) => {
+      const model = this.structure();
+      const element: PdbeMolstarElement = this.renderer.createElement('pdbe-molstar');
+      for (const [name, value] of Object.entries(VIEWER_ATTRIBUTES)) {
+        this.renderer.setAttribute(element, name, value);
+      }
+      this.renderer.setAttribute(element, 'custom-data-url', model.url);
+      this.renderer.appendChild(mount, element);
+      const instance = element.viewerInstance;
+      const subscription = instance?.events.loadComplete.subscribe((loaded) => {
         if (loaded) {
           this.viewer.set(instance);
         }
@@ -80,15 +103,19 @@ export class StructureViewer {
         element,
         'PDB.molstar.click',
         (event: MolstarClickEvent) => {
+          const chain = event.eventData?.auth_asym_id;
           const residue = event.eventData?.auth_seq_id ?? event.eventData?.residueNumber;
-          if (residue !== undefined) {
+          if (residue !== undefined && (!model.chain || !chain || chain === model.chain)) {
             this.residueClicked.emit(residue);
           }
         },
       );
       onCleanup(() => {
-        subscription.unsubscribe();
+        subscription?.unsubscribe();
         unlisten();
+        this.viewer.set(undefined);
+        instance?.plugin?.dispose();
+        this.renderer.removeChild(mount, element);
       });
     });
 
@@ -105,7 +132,7 @@ export class StructureViewer {
         this.opacity(),
         this.focusDomain()?.name,
       );
-      void viewer.visual.select(selection);
+      void viewer.visual.select({ ...selection, data: onChain(selection.data, this.structure()) });
     });
 
     effect(() => {
@@ -122,16 +149,27 @@ export class StructureViewer {
       if (!viewer) {
         return;
       }
+      const model = this.structure();
       const residues = this.focusResidues();
       const domain = this.focusDomain();
       if (residues.length) {
-        void viewer.visual.focus(residues.map((residue) => focusWindow(residue)));
+        void viewer.visual.focus(
+          onChain(
+            residues.map((residue) => focusWindow(residue)),
+            model,
+          ),
+        );
         void viewer.visual.highlight({
-          data: residues.map((residue) => ({ auth_seq_id: residue })),
+          data: onChain(
+            residues.map((residue) => ({ auth_seq_id: residue })),
+            model,
+          ),
         });
       } else if (domain) {
         void viewer.visual.clearHighlight();
-        void viewer.visual.focus([{ beg_auth_seq_id: domain.start, end_auth_seq_id: domain.end }]);
+        void viewer.visual.focus(
+          onChain([{ beg_auth_seq_id: domain.start, end_auth_seq_id: domain.end }], model),
+        );
       } else {
         void viewer.visual.clearHighlight();
         void viewer.visual.reset({ camera: true });

@@ -15,7 +15,13 @@
   </header>
 
   <div class="toolbar">
-    <app-variant-search [(query)]="query" [matches]="matches().length" />
+    <app-variant-highlights
+      [(terms)]="highlights"
+      [(query)]="query"
+      [matches]="matches().length"
+      [termMatches]="termMatches()"
+      [suggestions]="suggestions()"
+    />
   </div>
 
   @if (failed()) {

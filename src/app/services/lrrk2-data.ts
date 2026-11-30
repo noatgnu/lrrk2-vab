@@ -3,6 +3,7 @@ import { computed, inject, Service, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, shareReplay } from 'rxjs';
 import { DataIndex, ReplicateData, ScreenData } from '../models/lrrk2';
+import { structureFor } from '../models/structure';
 
 /**
  * URL alias that always resolves to the newest data package in the index.
@@ -40,6 +41,7 @@ export class Lrrk2Data {
   });
 
   readonly current = computed(() => this.index()?.versions.find((v) => v.id === this.version()));
+  readonly structure = computed(() => structureFor(this.current()?.structure));
 
   readonly screen = httpResource<ScreenData>(() => this.packageUrl('variants.json'));
   readonly replicates = httpResource<ReplicateData>(() => this.packageUrl('replicates.json'));

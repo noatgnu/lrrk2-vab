@@ -12,7 +12,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { Router } from '@angular/router';
 import { StructureViewer } from '../../components/structure-viewer/structure-viewer';
 import { ActivityGroup, rankVariants } from '../../models/activity';
-import { MarkedResidue, STRUCTURE_MODEL } from '../../models/structure';
+import { isResolved, MarkedResidue } from '../../models/structure';
 import { Lrrk2Data } from '../../services/lrrk2-data';
 import { Theme } from '../../services/theme';
 
@@ -58,7 +58,7 @@ const GROUP_LABELS: Record<ActivityGroup, string> = {
 };
 
 /**
- * Interactive 3D exploration of variants on the LRRK2 AlphaFold model, coloured by domain.
+ * Interactive 3D exploration of variants on the data package's LRRK2 structure, coloured by domain.
  * The variant set, selected variant and focused domain come from the page's URL query and
  * changes are written back to it.
  */
@@ -78,7 +78,7 @@ export class StructureExplorer {
   readonly variant = input<string | undefined>();
   readonly domain = input<string | undefined>();
 
-  protected readonly model = STRUCTURE_MODEL;
+  protected readonly model = this.data.structure;
   protected readonly groupLabels = GROUP_LABELS;
   protected readonly domainLabel = domainLabel;
   protected readonly groups: ActivityGroup[] = ['above_reference', 'wt_range', 'reduced'];
@@ -209,6 +209,9 @@ export class StructureExplorer {
     this.variants().find((v) => v.name === this.variant()),
   );
   protected readonly focusResidues = computed(() => this.selected()?.residues ?? []);
+  protected readonly unresolvedResidues = computed(
+    () => this.selected()?.residues.filter((r) => !isResolved(this.model(), r)) ?? [],
+  );
   protected readonly focusDomain = computed(() =>
     this.domains().find((d) => d.name === this.domain()),
   );
@@ -293,6 +296,14 @@ export class StructureExplorer {
     if (match && match.name !== this.variant()) {
       this.updateQuery({ variant: match.name, domain: null });
     }
+  }
+
+  /**
+   * True when none of the variant's residues are present in the structure, so it cannot be shown in 3D.
+   */
+  protected unresolved(variant: StructureVariant): boolean {
+    const model = this.model();
+    return variant.residues.length > 0 && variant.residues.every((r) => !isResolved(model, r));
   }
 
   protected domainOf(residue: number): string | undefined {

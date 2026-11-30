@@ -1,11 +1,16 @@
 import { DARK_PALETTE, LIGHT_PALETTE } from './chart-theme';
 import { Domain } from './lrrk2';
 import {
+  ALPHAFOLD_MODEL,
   buildStructureSelection,
   FADED_DOMAIN_OPACITY,
   FOCUS_FLANK,
   focusWindow,
   HIDDEN_DOMAIN_OPACITY,
+  isResolved,
+  onChain,
+  RAB12_LRRK2_MODEL,
+  structureFor,
 } from './structure';
 
 const DOMAINS: Domain[] = [
@@ -63,5 +68,40 @@ describe('focusWindow', () => {
       end_auth_seq_id: 2019 + FOCUS_FLANK,
     });
     expect(focusWindow(3).beg_auth_seq_id).toBe(1);
+  });
+});
+
+describe('structureFor', () => {
+  it('finds a bundled structure by id and falls back to the AlphaFold model', () => {
+    expect(structureFor('8VH4')).toBe(RAB12_LRRK2_MODEL);
+    expect(structureFor(undefined)).toBe(ALPHAFOLD_MODEL);
+    expect(structureFor('1ABC')).toBe(ALPHAFOLD_MODEL);
+  });
+});
+
+describe('isResolved', () => {
+  it('treats every residue as resolved in a full-length model', () => {
+    expect(isResolved(ALPHAFOLD_MODEL, 1)).toBe(true);
+    expect(isResolved(ALPHAFOLD_MODEL, 1728)).toBe(true);
+  });
+
+  it('checks residues against the resolved ranges of an experimental structure', () => {
+    expect(isResolved(RAB12_LRRK2_MODEL, 2019)).toBe(true);
+    expect(isResolved(RAB12_LRRK2_MODEL, 12)).toBe(true);
+    expect(isResolved(RAB12_LRRK2_MODEL, 11)).toBe(false);
+    expect(isResolved(RAB12_LRRK2_MODEL, 1728)).toBe(false);
+    expect(isResolved(RAB12_LRRK2_MODEL, 900)).toBe(false);
+  });
+});
+
+describe('onChain', () => {
+  it('adds the LRRK2 chain to every item only when the structure names one', () => {
+    const items = [{ auth_seq_id: 2019 }, { beg_auth_seq_id: 1, end_auth_seq_id: 10 }];
+
+    expect(onChain(items, ALPHAFOLD_MODEL)).toBe(items);
+    expect(onChain(items, RAB12_LRRK2_MODEL)).toEqual([
+      { auth_seq_id: 2019, auth_asym_id: 'A' },
+      { beg_auth_seq_id: 1, end_auth_seq_id: 10, auth_asym_id: 'A' },
+    ]);
   });
 });

@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { PlotlyComponent } from 'angular-plotly.js';
 import type { Data, Layout } from 'plotly.js-dist-min';
 import { InsetLine, RankInset } from '../../components/rank-inset/rank-inset';
-import { VariantSearch } from '../../components/variant-search/variant-search';
+import { VariantHighlights } from '../../components/variant-highlights/variant-highlights';
 import {
   ACTIVATING_THRESHOLD,
   ActivityGroup,
@@ -48,7 +48,7 @@ const GROUP_NAMES: Record<ActivityGroup, string> = {
  * 0.5-fold thresholds.
  */
 @Component({
-  imports: [PlotlyComponent, RankInset, VariantSearch],
+  imports: [PlotlyComponent, RankInset, VariantHighlights],
   selector: 'app-activity-ranking',
   styleUrl: './activity-ranking.scss',
   templateUrl: './activity-ranking.html',
@@ -64,15 +64,34 @@ export class ActivityRanking {
   protected readonly inset2 = INSET_2;
 
   protected readonly query = signal('');
+  protected readonly highlights = signal<string[]>([]);
+
+  /**
+   * Kept highlights plus the text being typed, which previews as a highlight before it is added.
+   */
+  protected readonly activeTerms = computed(() =>
+    [...this.highlights(), this.query()].filter((term) => term.trim()),
+  );
 
   protected readonly ranked = computed(() =>
     this.data.screen.hasValue() ? rankVariants(this.data.screen.value().variants) : [],
   );
 
   protected readonly matches = computed(() => {
-    const query = this.query();
-    return this.ranked().filter((r) => matchesQuery(r.variant, query));
+    const terms = this.activeTerms();
+    return this.ranked().filter((r) => terms.some((term) => matchesQuery(r.variant, term)));
   });
+
+  protected readonly termMatches = computed(() =>
+    Object.fromEntries(
+      this.highlights().map((term) => [
+        term,
+        this.ranked().filter((r) => matchesQuery(r.variant, term)).length,
+      ]),
+    ),
+  );
+
+  protected readonly suggestions = computed(() => this.ranked().map((r) => r.variant.variant));
 
   protected readonly reference = computed(() =>
     this.ranked().find((r) => r.variant.variant === REFERENCE_VARIANT),
@@ -99,13 +118,13 @@ export class ActivityRanking {
 
   private groupTrace(ranked: RankedVariant[], group: ActivityGroup, palette: ChartPalette): Data {
     const members = ranked.filter((r) => r.group === group);
-    const query = this.query();
-    const highlighted = members.flatMap((r, i) => (matchesQuery(r.variant, query) ? [i] : []));
+    const matched = new Set(this.matches());
+    const highlighted = members.flatMap((r, i) => (matched.has(r) ? [i] : []));
     return {
       type: 'scatter',
       mode: 'markers',
       name: `${GROUP_NAMES[group]} (${members.length})`,
-      selectedpoints: query.trim() ? highlighted : null,
+      selectedpoints: this.activeTerms().length ? highlighted : null,
       selected: { marker: { size: 11 } },
       unselected: { marker: { opacity: 0.15 } },
       x: members.map((r) => r.rank),
@@ -131,7 +150,7 @@ export class ActivityRanking {
   }
 
   /**
-   * Labels for the variants matching the highlight query, up to `MAX_HIGHLIGHT_LABELS`, in one column
+   * Labels for the variants matching any highlight, up to `MAX_HIGHLIGHT_LABELS`, in one column
    * beside the matches with leader lines, so neighbouring matches stay readable. The column sits to the
    * left of matches in the last quarter of the ranking. The fixed top-variant labels are hidden while searching.
    */
@@ -351,7 +370,7 @@ export class ActivityRanking {
       shapes: [...this.thresholdLines(palette), ...this.insetBoxes(ranked, palette)],
       annotations: [
         ...this.thresholdLabels(palette),
-        ...(this.query().trim() ? [] : this.variantLabels(ranked, palette)),
+        ...(this.activeTerms().length ? [] : this.variantLabels(ranked, palette)),
         ...this.groupLabels(ranked, maxMean, palette),
         ...this.insetLabels(ranked, palette),
         ...this.highlightLabels(palette),

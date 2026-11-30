@@ -61,6 +61,7 @@
     <div class="layout">
       <app-structure-viewer
         class="viewer"
+        [structure]="model()"
         [domains]="domains()"
         [marked]="marked()"
         [hiddenDomains]="hidden()"
@@ -158,6 +159,8 @@
                   #row
                   [attr.data-variant]="v.name"
                   [class.selected]="v.name === variant()"
+                  [class.unresolved]="unresolved(v)"
+                  [attr.title]="unresolved(v) ? 'Not resolved in ' + model().id : null"
                   [attr.aria-selected]="v.name === variant()"
                   (click)="selectVariant(v.name)"
                 >
@@ -190,7 +193,11 @@
             </tbody>
           </table>
         </div>
-        <p class="table-note">Mean fold-change × WT (n).</p>
+        <p class="table-note">
+          Mean fold-change × WT (n).@if (model().resolved) {
+            Italic: not resolved in {{ model().id }}.
+          }
+        </p>
         @if (selected(); as v) {
           <dl class="detail">
             <dt>Variant</dt>
@@ -217,6 +224,12 @@
             </dd>
             <dt>MDSGene</dt>
             <dd>{{ v.classification ?? 'not classified' }}</dd>
+            @if (unresolvedResidues().length) {
+              <dt>Structure</dt>
+              <dd class="muted">
+                {{ unresolvedResidues().join(', ') }} not resolved in {{ model().id }}
+              </dd>
+            }
           </dl>
         }
       </aside>
@@ -225,7 +238,7 @@
 
   <p class="caption attribution">
     Structure:
-    <a [href]="model.source" target="_blank" rel="noopener">AlphaFold model of LRRK2</a>
-    ({{ model.license }}).
+    <a [href]="model().source" target="_blank" rel="noopener">{{ model().name }}</a>
+    ({{ model().license }}).
   </p>
 </section>
